@@ -1,0 +1,91 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Relance</title>
+<meta name="claude:search" content="Relance est un mini CRM mobile de prospection. On y gère son portefeuille de clients, prépare des réponses aux questions des prospects et envoie des messages de vente honnêtes par WhatsApp. Interface verte et claire, en français.">
+<!-- Relance — licence MIT -->
+<link rel="manifest" href="manifest.json">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--bg:#eef3f0;--s:#fff;--t:#12291f;--m:#53685e;--l:#cbd8d1;--a:#0b6b4a;--at:#fff;--w:#ffd447;--wt:#2b2200}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1a15;--s:#172820;--t:#e8f2ed;--m:#9bb3a8;--l:#2c4438;--a:#4fd1a0;--at:#062117}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1a15;--s:#172820;--t:#e8f2ed;--m:#9bb3a8;--l:#2c4438;--a:#4fd1a0;--at:#062117}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px 16px 96px}
+h1{font-size:1.7rem;margin:4px 0 12px}h2{font-size:1.1rem;margin:20px 0 8px}
+.c{background:var(--s);border:1px solid var(--l);border-radius:14px;padding:12px;margin-bottom:10px}
+.due{background:var(--w);color:var(--wt);border:0}.due small{color:inherit}
+small{color:var(--m)}label{display:block;font-size:.9rem;margin:8px 0}
+input,select,textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--l);border-radius:10px;background:var(--s);color:var(--t)}
+input[type=checkbox]{width:auto;margin-right:6px}textarea{min-height:88px}
+button,.b{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 14px;background:var(--a);color:var(--at);cursor:pointer;text-decoration:none;display:inline-block;margin:6px 6px 0 0}
+.g{background:transparent;color:var(--a);border:1px solid var(--a)}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--s);border-top:1px solid var(--l);display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;margin:0;border-radius:0;background:none;color:var(--m);padding:14px 2px}
+nav button[aria-current]{color:var(--a);box-shadow:inset 0 3px var(--a)}
+:focus-visible{outline:3px solid var(--w)}
+#toast{position:fixed;left:16px;right:16px;bottom:80px;text-align:center}
+#toast span{background:var(--t);color:var(--bg);padding:8px 14px;border-radius:20px}
+</style></head><body><main id="v"></main><nav id="n"></nav><div id="toast" role="status"></div>
+<script>
+const K='relance-v1',ET=['Nouveau','Intéressé','Offre envoyée','Client','Ne plus contacter'];
+let D={moi:'',offre:'',prix:'',clients:[],faq:[
+{m:'prix,combien,tarif,coût,cout',r:'Le prix de {offre} est de {prix}.'},
+{m:'livraison,livrer,délai,delai',r:'Nous pouvons convenir ensemble du lieu et du délai de livraison. Où êtes-vous situé ?'},
+{m:'paiement,payer,wave,orange money,mtn',r:'Dites-moi le moyen de paiement qui vous convient et je vous confirme s’il est possible.'},
+{m:'cher,réduction,reduction,remise',r:'Je comprends. Quel budget avez-vous en tête ? Je vous dirai honnêtement ce qui est possible.'}]};
+try{const s=JSON.parse(localStorage.getItem(K));if(s&&s.clients)D=s}catch(e){}
+let tab=0,edit=null;
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast('Sauvegarde impossible sur cet appareil')}};
+const $=i=>document.getElementById(i),v=$('v');
+const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){$('toast').innerHTML='<span>'+h(t)+'</span>';setTimeout(()=>$('toast').innerHTML='',2500)}
+const today=()=>new Date().toLocaleDateString('en-CA');
+const fill=(t,c)=>t.replace(/\{offre\}/g,D.offre||'notre offre').replace(/\{prix\}/g,D.prix||'(prix à préciser)').replace(/\{nom\}/g,c?c.nom:'').replace(/\{moi\}/g,D.moi||'votre conseiller');
+const num=t=>{let n=t.replace(/\D/g,'').replace(/^00/,'');return n.length==10?'225'+n:n};
+const wa=(c,t)=>'https://wa.me/'+(c?num(c.tel):'')+'?text='+encodeURIComponent(t);
+const RL=[
+'Bonjour {nom}, ici {moi}. Vous avez accepté que je vous contacte : quel est votre besoin principal en ce moment ? (Répondez STOP pour ne plus recevoir de messages.)',
+'Bonjour {nom}, suite à votre intérêt pour {offre} ({prix}), avez-vous des questions ? Je peux vous préparer une offre adaptée.',
+'Bonjour {nom}, avez-vous pu regarder mon offre pour {offre} ? Si elle vous convient, je réserve votre commande dès votre accord. Sinon, dites-moi ce qui vous freine.',
+'Bonjour {nom}, merci pour votre confiance. Tout se passe bien avec {offre} ? Je reste disponible.'];
+function form(){const c=edit.id?edit:{etape:0,nom:'',tel:'',besoin:'',date:'',ok:false};
+v.innerHTML=`<h1>${c.id?'Modifier la fiche':'Nouveau prospect'}</h1>
+<label>Nom<input id="nom" value="${h(c.nom)}"></label><label>Téléphone<input id="tel" type="tel" value="${h(c.tel)}"></label>
+<label>Besoin<textarea id="besoin">${h(c.besoin)}</textarea></label>
+<label>Étape<select id="etape">${ET.map((e,i)=>`<option value="${i}" ${i==c.etape?'selected':''}>${e}</option>`).join('')}</select></label>
+<label>Prochaine relance<input id="date" type="date" value="${h(c.date)}"></label>
+<label><input id="ok" type="checkbox" ${c.ok?'checked':''}>Cette personne accepte d’être contactée</label>
+<button data-a="ok">Enregistrer</button><button class="g" data-a="no">Annuler</button>${c.id?'<button class="g" data-a="del">Supprimer</button>':''}`}
+function card(c){const due=c.date&&c.date<=today()&&c.etape!=4;
+return`<div class="c ${due?'due':''}"><b>${h(c.nom)}</b><br><small>${ET[c.etape]}${c.date?', relance le '+c.date.split('-').reverse().join('/'):''}</small><div>${h(c.besoin)}</div>
+${c.ok&&c.etape<4?`<a class="b" target="_blank" rel="noopener" href="${h(wa(c,fill(RL[c.etape],c)))}">Relancer sur WhatsApp</a>`:'<small>Pas de relance sans accord.</small><br>'}<button class="${due?'':'g'}" data-a="edit" data-id="${c.id}">Modifier</button></div>`}
+function render(){$('n').innerHTML=['Clients','Répondre','Réglages'].map((t,i)=>`<button data-tab="${i}" ${i==tab?'aria-current="page"':''}>${t}</button>`).join('');
+if(edit)return form();
+if(tab==0){const l=[...D.clients].sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')),n=l.filter(c=>c.date&&c.date<=today()&&c.etape!=4).length;
+v.innerHTML=`<h1>${n?n+' relance'+(n>1?'s':'')+' à faire':'Mon portefeuille'}</h1><small>${l.length} contact(s), dont ${l.filter(c=>c.etape==3).length} client(s)</small><br><button data-a="new">Ajouter un prospect</button><p></p>${l.map(card).join('')||'<div class="c">Ajoutez votre premier prospect pour démarrer votre portefeuille.</div>'}`}
+if(tab==1)v.innerHTML=`<h1>Répondre à un prospect</h1><label>Prospect<select id="who"><option value="">Sans fiche</option>${D.clients.filter(c=>c.ok&&c.etape<4).map(c=>`<option value="${c.id}">${h(c.nom)}</option>`).join('')}</select></label><label>Sa question<textarea id="q" placeholder="C’est combien ?"></textarea></label><button data-a="ans">Proposer une réponse</button><div id="res"></div>`;
+if(tab==2)v.innerHTML=`<h1>Mon activité</h1><label>Votre nom<input id="moi" value="${h(D.moi)}"></label><label>Produit ou service<input id="offre" value="${h(D.offre)}"></label><label>Prix<input id="prix" value="${h(D.prix)}" placeholder="15 000 FCFA"></label>
+<h2>Réponses toutes prêtes</h2><small>Mots-clés séparés par des virgules. {offre} et {prix} se remplissent seuls.</small>${D.faq.map((f,i)=>`<div class="c"><label>Mots-clés<input data-m="${i}" value="${h(f.m)}"></label><label>Réponse<textarea data-r="${i}">${h(f.r)}</textarea></label></div>`).join('')}
+<button data-a="cfg">Enregistrer</button><button class="g" data-a="add">Ajouter une réponse</button><h2>Sauvegarde</h2><small>Vos données restent dans ce navigateur.</small><br><button class="g" data-a="exp">Copier mes données</button><textarea id="bk" placeholder="Pour restaurer, collez la sauvegarde ici"></textarea><button class="g" data-a="imp">Restaurer</button>`}
+function readCfg(){for(const k of['moi','offre','prix'])D[k]=$(k).value.trim();D.faq=D.faq.map((f,i)=>({m:v.querySelector(`[data-m="${i}"]`).value,r:v.querySelector(`[data-r="${i}"]`).value}))}
+function copy(t,el){const no=()=>{if(el){el.value=t;el.select()}toast('Sélectionnez le texte puis copiez-le')};try{navigator.clipboard.writeText(t).then(()=>toast('Copié'),no)}catch(e){no()}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+if(b.dataset.tab){tab=+b.dataset.tab;edit=null}
+else if(a=='new')edit={};else if(a=='no')edit=null;
+else if(a=='edit')edit=D.clients.find(c=>c.id==b.dataset.id);
+else if(a=='ok'){const c={id:edit.id||Date.now(),nom:$('nom').value.trim(),tel:$('tel').value,besoin:$('besoin').value,etape:+$('etape').value,date:$('date').value,ok:$('ok').checked};if(!c.nom)return toast('Ajoutez un nom');D.clients=D.clients.filter(x=>x.id!=c.id).concat(c);edit=null;save()}
+else if(a=='del'){if(b.textContent!='Confirmer la suppression'){b.textContent='Confirmer la suppression';return}D.clients=D.clients.filter(x=>x.id!=edit.id);edit=null;save()}
+else if(a=='ans'){const q=$('q').value.toLowerCase();if(!q.trim())return toast('Collez la question du prospect');const c=D.clients.find(x=>x.id==$('who').value);
+const hit=D.faq.filter(f=>f.m.toLowerCase().split(',').some(m=>m.trim()&&q.includes(m.trim())));
+const r='Bonjour'+(c?' '+c.nom:'')+'. '+(hit.length?hit.map(f=>fill(f.r,c)).join(' ')+' Souhaitez-vous que je vous prépare la commande ?':'Merci pour votre question. Je vérifie et je reviens vers vous avec une réponse précise.');
+$('res').innerHTML=`<h2>Réponse proposée</h2><small>${hit.length?'Relisez avant d’envoyer.':'Aucune réponse prête : complétez ce message ou ajoutez-en une dans Réglages.'}</small><textarea id="rep">${h(r)}</textarea><button data-a="copy">Copier</button><a class="b" id="send" target="_blank" rel="noopener">Ouvrir WhatsApp</a>`;
+const up=()=>$('send').href=wa(c,$('rep').value);$('rep').oninput=up;up();return}
+else if(a=='copy')return copy($('rep').value,$('rep'));
+else if(a=='cfg'){readCfg();save();toast('Enregistré')}
+else if(a=='add'){readCfg();D.faq.push({m:'',r:''})}
+else if(a=='exp')return copy(JSON.stringify(D),$('bk'));
+else if(a=='imp'){try{const s=JSON.parse($('bk').value);if(!Array.isArray(s.clients)||!Array.isArray(s.faq))throw 0;s.clients.forEach(c=>{c.id=+c.id;c.etape=+c.etape||0;c.nom=String(c.nom||'');c.tel=String(c.tel||'')});D=s;save();toast('Données restaurées')}catch(x){return toast('Sauvegarde illisible')}}
+render()});
+render();
+if('serviceWorker'in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
