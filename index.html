@@ -38,19 +38,19 @@ try{const s=JSON.parse(localStorage.getItem(K));if(s&&s.clients)D=s}catch(e){}
 let tab=0,edit=null;
 const save=()=>{D.maj=new Date().toISOString();try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast('Sauvegarde impossible sur cet appareil')}push()};
 const CC=window.RELANCE_CLOUD||{},sb=(CC.url&&CC.key&&window.supabase)?supabase.createClient(CC.url,CC.key):null;let user=null,pt;
-function push(){if(!sb||!user)return;clearTimeout(pt);pt=setTimeout(async()=>{const{error}=await sb.from('relance_data').upsert({user_id:user.id,data:D,updated_at:D.maj});if(error)toast('Sauvegarde cloud impossible')},800)}
-async function pull(){const{data,error}=await sb.from('relance_data').select('data,updated_at').maybeSingle();if(error)return toast('Synchronisation impossible');const R=data&&data.data;
+function push(){if(!sb||!user)return;clearTimeout(pt);pt=setTimeout(async()=>{const{error}=await sb.from('relance_data').upsert({user_id:user.id,data:D,updated_at:D.maj});if(error){console.error(error);toast('Sauvegarde cloud impossible : '+error.message+(error.code?' ('+error.code+')':''),15000)}},800)}
+async function pull(){const{data,error}=await sb.from('relance_data').select('data,updated_at').maybeSingle();if(error){console.error(error);return toast('Synchronisation impossible : '+error.message+(error.code?' ('+error.code+')':''),15000)};const R=data&&data.data;
 if(R&&Array.isArray(R.clients)){if(D.lie!==user.id){const m=new Map(D.clients.map(c=>[c.id,c]));R.clients.forEach(c=>m.set(c.id,c));D={...R,clients:[...m.values()]}}
 else if(new Date(data.updated_at)>new Date(D.maj||0))D=R;else return push()}
 D.lie=user.id;save()}
 async function auth(a,em,pw){if(!em||pw.length<8)return toast('E-mail et mot de passe de 8 caractères minimum');
-const r=a=='up'?await sb.auth.signUp({email:em,password:pw}):await sb.auth.signInWithPassword({email:em,password:pw});
+const r=a=='up'?await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+location.pathname}}):await sb.auth.signInWithPassword({email:em,password:pw});
 if(r.error)return toast(r.error.message);if(!r.data.session)return toast('Compte créé : confirmez l’e-mail reçu, puis connectez-vous');
 user=r.data.user;await pull();render()}
 const acct=()=>!sb?'':user?`<div class="c"><b>Sauvegarde cloud active</b><br><small>${h(user.email)}</small><br><button class="g" data-a="out">Se déconnecter</button></div>`:`<div class="c"><b>Compte</b><br><small>Connectez-vous pour retrouver vos clients sur tous vos appareils.</small><label>E-mail<input id="em" type="email" autocomplete="email"></label><label>Mot de passe<input id="pw" type="password" autocomplete="current-password"></label><button data-a="in">Se connecter</button><button class="g" data-a="up">Créer un compte</button></div>`;
 const $=i=>document.getElementById(i),v=$('v');
 const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function toast(t){$('toast').innerHTML='<span>'+h(t)+'</span>';setTimeout(()=>$('toast').innerHTML='',2500)}
+function toast(t,ms){$('toast').innerHTML='<span>'+h(t)+'</span>';setTimeout(()=>$('toast').innerHTML='',ms||2500)}
 const today=()=>new Date().toLocaleDateString('en-CA');
 const fill=(t,c)=>t.replace(/\{offre\}/g,D.offre||'notre offre').replace(/\{prix\}/g,D.prix||'(prix à préciser)').replace(/\{nom\}/g,c?c.nom:'').replace(/\{moi\}/g,D.moi||'votre conseiller');
 const num=t=>{let n=t.replace(/\D/g,'').replace(/^00/,'');return n.length==10?'225'+n:n};
