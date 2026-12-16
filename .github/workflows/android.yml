@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,7 +18,14 @@ jobs:
           distribution: temurin
           java-version: 21
       - name: Préparer les fichiers web
-        run: mkdir www && cp index.html config.js manifest.json icon.svg sw.js www/
+        run: |
+          echo "Fichiers présents dans le dépôt :"
+          ls -la
+          mkdir www
+          if [ -f "index.html" ]; then cp "index.html" www/index.html
+          elif [ -f "index (1).html" ]; then cp "index (1).html" www/index.html
+          else echo "ERREUR : aucun fichier index.html dans le dépôt"; exit 1; fi
+          cp config.js manifest.json icon.svg sw.js www/
       - run: npm install
       - run: npx cap add android
       - run: npx cap sync android
@@ -28,3 +37,10 @@ jobs:
         with:
           name: relance-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publier l'APK dans les Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Relance-test.apk
+          gh release delete test-android --yes --cleanup-tag || true
+          gh release create test-android Relance-test.apk --target "$GITHUB_SHA" --prerelease --title "Relance Android (version de test)" --notes "APK de test à installer sur un téléphone Android."
